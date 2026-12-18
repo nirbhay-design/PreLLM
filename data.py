@@ -59,22 +59,46 @@ def train_bpe(
     print(f"Saved tokenizer (vocab_size={tok.get_vocab_size()}) -> {tokenizer_file}")
     return tok
 
+def encode_text(tok: Tokenizer, text: str, add_bos: bool = False, add_eos: bool = False) -> List[int]:
+    ids = tok.encode(text, add_special_tokens=False).ids
+    if add_bos:
+        bos_id = tok.token_to_id("<|bos|>")
+        ids = [bos_id] + ids
+    if add_eos:
+        eos_id = tok.token_to_id("<|eos|>")
+        ids = ids + [eos_id]
+    return ids
+
+def decode_ids(tok: Tokenizer, ids: List[int], skip_special_tokens: bool = True) -> str:
+    if skip_special_tokens:
+        special_ids = {
+            tok.token_to_id(sp) for sp in SPECIAL_TOKENS if tok.token_to_id(sp) is not None
+        }
+        ids = [i for i in ids if i not in special_ids]
+    return tok.decode(ids, skip_special_tokens=False)
+
 
 if __name__ == "__main__":
     parquet_files = [
         "dataset/sample/10BT/000_00000.parquet",
     ]
 
-    text_data = list(iter_parquet_texts(parquet_files, text_column="text", max_docs=500_000))
-    print(f"Collected {len(text_data)} text entries from Parquet files")
+    # text_data = list(iter_parquet_texts(parquet_files, text_column="text", max_docs=500_000))
+    # print(f"Collected {len(text_data)} text entries from Parquet files")
 
     # print(text_data[0])
 
-    train_bpe(
-        texts=iter_parquet_texts(parquet_files, text_column="text", max_docs=150_000),
-        save_dir="tokenizer_32k",
-        vocab_size=32768,
-        min_frequency=2,
-    )
+    # train_bpe(
+    #     texts=iter_parquet_texts(parquet_files, text_column="text", max_docs=150_000),
+    #     save_dir="tokenizer_32k",
+    #     vocab_size=32768,
+    #     min_frequency=2,
+    # )
 
-    
+    tok = Tokenizer.from_file("tokenizer_32k/tokenizer.json")
+    sample = "Hi, I am nirbhay sharma and I like to boss around in the park!"
+    encoded = encode_text(tok, sample, add_bos=True, add_eos=True)
+    decoded = decode_ids(tok, encoded, skip_special_tokens=True)
+
+    print(encoded)
+    print(decoded)
